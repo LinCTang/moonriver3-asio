@@ -95,4 +95,6 @@ build_asio.bat
 
 ## 许可与致谢
 
-MIT，详见 `LICENSE` 和 `UPSTREAM_README.md`。原驱动作者为 B5-Software；本分支完成了 MOONRIVER 3 的硬件适配、问题修复、libusbK 引擎加固以及可选内核态后端。ASIO 是 Steinberg Media Technologies GmbH 的商标；ASIO SDK 头文件仍适用其原始条款。
+MIT，详见 [`LICENSE`](LICENSE)、[`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md) 和 [`UPSTREAM_README.md`](UPSTREAM_README.md)。
+
+本项目基于 [B5-Software/moondrop-dawn-pro2-asio](https://github.com/B5-Software/moondrop-dawn-pro2-asio) 修改而来，原项目由 B5-Software 创建。感谢原项目作者与所有贡献者提供的驱动架构、ASIO 实现和 libusbK 传输基础。本分支完成了 MOONRIVER 3 的硬件适配、问题修复、libusbK 引擎加固、可选内核态后端以及可移植的一键切换脚本。ASIO 是 Steinberg Media Technologies GmbH 的商标；ASIO SDK 头文件仍适用其原始条款。

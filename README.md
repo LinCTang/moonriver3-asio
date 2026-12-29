@@ -95,4 +95,6 @@ Development tests on Windows 11 x64 with the libusbK user-mode path recorded zer
 
 ## License and credits
 
-MIT. See `LICENSE` and `UPSTREAM_README.md`. Original driver by B5-Software; this fork adapts hardware IDs, quirk fixes, the libusbK engine hardening and the optional kernel backend for the MOONRIVER 3. ASIO is a trademark of Steinberg Media Technologies GmbH; ASIO SDK headers remain under their original terms.
+MIT. See [`LICENSE`](LICENSE), [`ACKNOWLEDGEMENTS.md`](ACKNOWLEDGEMENTS.md) and [`UPSTREAM_README.md`](UPSTREAM_README.md).
+
+This project is a fork of [B5-Software/moondrop-dawn-pro2-asio](https://github.com/B5-Software/moondrop-dawn-pro2-asio) by B5-Software. Thanks to the upstream author and contributors for the original driver architecture, ASIO implementation and libusbK transport. This fork adapts the driver to the MOONRIVER 3, adds the libusbK hardening, the optional kernel backend and the portable mode switcher. ASIO is a trademark of Steinberg Media Technologies GmbH; ASIO SDK headers remain under their original terms.
