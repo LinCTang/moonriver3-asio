@@ -1,5 +1,7 @@
 # MOONRIVER 3 ASIO
 
+[简体中文](zh_readme.md)
+
 Native DSD / PCM ASIO 2.3 driver for **MOONDROP MOONRIVER 3** (USB `VID 35D8 / PID 43DA`) on Windows x64.
 
 This project is a fork of [B5-Software/moondrop-dawn-pro2-asio](https://github.com/B5-Software/moondrop-dawn-pro2-asio), adapted for the MOONRIVER 3. The original project's README is kept as `UPSTREAM_README.md`.
