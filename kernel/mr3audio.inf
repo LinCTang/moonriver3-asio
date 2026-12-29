@@ -1,0 +1,97 @@
+;
+; mr3audio.inf - MOONDROP MOONRIVER 3 Unified Kernel Audio Driver (WaveRT PCM + ASIO Priority)
+;
+; Binds ONLY to the UAC2 audio function (MI_02 = IF2 AC + IF3 Playback + IF4 Capture).
+; Leaves HID interfaces MI_00 / MI_01 untouched on the Windows HID class driver.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = MEDIA
+ClassGuid   = {4d36e96c-e325-11ce-bfc1-08002be10318}
+Provider    = %ProviderName%
+CatalogFile = mr3audio.cat
+DriverVer   = 12/29/2026,1.0.0.0
+PnpLockdown = 1
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+mr3audio.sys = 1,,
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[Manufacturer]
+%MfgName% = MR3Device, NTamd64.10.0...16299
+
+[MR3Device.NTamd64.10.0...16299]
+%MR3.DeviceDesc% = MR3_Install, USB\VID_35D8&PID_43DA&MI_02
+
+[MR3_Install.NTamd64]
+Include = ks.inf, wdmaudio.inf
+Needs   = KS.Registration, WDMAUDIO.Registration
+CopyFiles = MR3.CopyList
+AddReg  = MR3.AddReg
+
+[MR3.CopyList]
+mr3audio.sys
+
+[MR3.AddReg]
+HKR,,AssociatedFilters,,"wdmaud,swmidi,redbook"
+HKR,,Driver,,mr3audio.sys
+HKR,Drivers,SubClasses,,"wave,mixer"
+HKR,Drivers\wave\wdmaud.drv,Driver,,wdmaud.drv
+HKR,Drivers\wave\wdmaud.drv,Description,,%MR3.DeviceDesc%
+HKR,Drivers\mixer\wdmaud.drv,Driver,,wdmaud.drv
+HKR,Drivers\mixer\wdmaud.drv,Description,,%MR3.DeviceDesc%
+
+[MR3_Install.NTamd64.Interfaces]
+AddInterface = %KSCATEGORY_AUDIO%,    %KSNAME_Wave%, MR3.I.Wave
+AddInterface = %KSCATEGORY_RENDER%,   %KSNAME_Wave%, MR3.I.Wave
+AddInterface = %KSCATEGORY_REALTIME%, %KSNAME_Wave%, MR3.I.Wave
+AddInterface = %KSCATEGORY_AUDIO%,    %KSNAME_Topo%, MR3.I.Topo
+AddInterface = %KSCATEGORY_TOPOLOGY%, %KSNAME_Topo%, MR3.I.Topo
+
+[MR3.I.Wave]
+AddReg = MR3.I.Wave.AddReg
+
+[MR3.I.Wave.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%MR3.Wave.szPname%
+
+[MR3.I.Topo]
+AddReg = MR3.I.Topo.AddReg
+
+[MR3.I.Topo.AddReg]
+HKR,,CLSID,,%Proxy.CLSID%
+HKR,,FriendlyName,,%MR3.Topo.szPname%
+
+[MR3_Install.NTamd64.Services]
+AddService = mr3audio, 0x00000002, MR3_Service_Inst
+
+[MR3_Service_Inst]
+DisplayName   = %MR3.SvcDesc%
+ServiceType   = 1               ; SERVICE_KERNEL_DRIVER
+StartType     = 3               ; SERVICE_DEMAND_START
+ErrorControl  = 1               ; SERVICE_ERROR_NORMAL
+ServiceBinary = %13%\mr3audio.sys
+
+[Strings]
+ProviderName        = "MOONDROP Community"
+MfgName             = "MOONDROP"
+DiskName            = "MOONRIVER 3 Unified Audio Driver Disk"
+MR3.DeviceDesc      = "MOONRIVER 3 Unified Audio (ASIO + PCM)"
+MR3.SvcDesc         = "MOONRIVER 3 Unified Kernel Audio Driver"
+MR3.Wave.szPname    = "MOONRIVER 3"
+MR3.Topo.szPname    = "MOONRIVER 3 Topology"
+
+Proxy.CLSID         = "{17CCA71B-ECD7-11D0-B908-00A0C9223196}"
+KSCATEGORY_AUDIO    = "{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
+KSCATEGORY_RENDER   = "{65E8773E-8F56-11D0-A3B9-00A0C9223196}"
+KSCATEGORY_REALTIME = "{EB115FFC-10C8-4964-831D-6DCB02E6F23F}"
+KSCATEGORY_TOPOLOGY = "{DDA54A40-1E4C-11D1-A050-405705C10000}"
+
+KSNAME_Wave         = "WaveSpeaker"
+KSNAME_Topo         = "TopologySpeaker"

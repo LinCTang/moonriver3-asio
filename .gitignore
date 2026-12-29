@@ -1,0 +1,16 @@
+*.dll
+*.sys
+*.cat
+*.exe
+*.obj
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.log
+build_tmp/
+build/
+kernel/pkg/
+backup/
+__pycache__/
+*.pyc
