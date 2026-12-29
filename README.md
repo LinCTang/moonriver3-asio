@@ -85,6 +85,10 @@ Set DWORD `EnableLog=1` under `HKCU\Software\MOONDROP MOONRIVER 3 ASIO`. The dri
 
 `BINDING.md` contains binding, switching between PCM (usbaudio2) and ASIO (libusbK), troubleshooting, and engine details.
 
+## One-click ASIO / PCM mode switch
+
+The optional [switch](switch/README.md) folder contains a portable helper-task based toggle: it reads the device's current service and switches between `libusbK` (ASIO) and `usbaudio2` (PCM). Paths are taken from the current user's Desktop, `%ProgramData%` and `%PUBLIC%`; the hardware ID, service names, libusbK INF and DevCon path are configurable. It does not bundle libusbK binaries or DevCon.
+
 ## Verification notes
 
 Development tests on Windows 11 x64 with the libusbK user-mode path recorded zero `glitches` / `underruns` for PCM 48 kHz/32-bit and for native DSD64, DSD128 and DSD256. The exact results depend on the host, USB controller, power management and buffer settings; validate your own combination.

@@ -85,6 +85,10 @@ build_asio.bat
 
 `BINDING.md` 中有绑定方法、PCM（usbaudio2）与 ASIO（libusbK）之间的切换、故障排查以及引擎细节。
 
+## ASIO / PCM 一键切换
+
+可选的 [switch](switch/README.md) 目录提供可移植的一键切换脚本（SYSTEM 助手任务）：读取设备当前服务名，在 `libusbK`（ASIO）与 `usbaudio2`（PCM）之间切换。路径取自当前用户桌面、`%ProgramData%` 和 `%PUBLIC%`；硬件 ID、服务名、libusbK INF 和 DevCon 路径均可配置。仓库不附带 libusbK 二进制或 DevCon。
+
 ## 验证说明
 
 在 Windows 11 x64 上使用 libusbK 用户态路径的开发测试中，PCM 48 kHz/32-bit 以及原生 DSD64、DSD128、DSD256 均记录到 `glitches=0`、`underruns=0`。实际表现取决于宿主、USB 控制器、电源管理和缓冲设置，请在自己的硬件上验证。
