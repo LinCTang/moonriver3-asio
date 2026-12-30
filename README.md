@@ -87,7 +87,7 @@ Set DWORD `EnableLog=1` under `HKCU\Software\MOONDROP MOONRIVER 3 ASIO`. The dri
 
 ## One-click ASIO / PCM mode switch
 
-The optional [switch](switch/README.md) folder contains a portable helper-task based toggle: it reads the device's current service and switches between `libusbK` (ASIO) and `usbaudio2` (PCM). Paths are taken from the current user's Desktop, `%ProgramData%` and `%PUBLIC%`; the hardware ID, service names, libusbK INF and DevCon path are configurable. It does not bundle libusbK binaries or DevCon.
+The optional [switch](switch/README.md) folder contains a portable helper-task based switcher: it reads the device's current service and switches between `libusbK` (ASIO) and `usbaudio2` (PCM). Besides the toggle, it creates direct ASIO and PCM shortcuts. If EX_AM_Exclusive is installed, the helper also updates its `output_device` to match the selected mode (the ASIO driver or the matching WASAPI endpoint) and remembers the last valid choice for each mode. Paths are taken from the current user's Desktop, `%ProgramData%` and `%PUBLIC%`; the hardware ID, service names, libusbK INF and DevCon path are configurable. It does not bundle libusbK binaries or DevCon.
 
 ## Verification notes
 

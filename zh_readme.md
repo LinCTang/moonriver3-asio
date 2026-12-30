@@ -87,7 +87,7 @@ build_asio.bat
 
 ## ASIO / PCM 一键切换
 
-可选的 [switch](switch/README.md) 目录提供可移植的一键切换脚本（SYSTEM 助手任务）：读取设备当前服务名，在 `libusbK`（ASIO）与 `usbaudio2`（PCM）之间切换。路径取自当前用户桌面、`%ProgramData%` 和 `%PUBLIC%`；硬件 ID、服务名、libusbK INF 和 DevCon 路径均可配置。仓库不附带 libusbK 二进制或 DevCon。
+可选的 [switch](switch/README.md) 目录提供可移植的一键切换脚本（SYSTEM 助手任务）：读取设备当前服务名，在 `libusbK`（ASIO）与 `usbaudio2`（PCM）之间切换。除切换开关外，还会创建直接指定 ASIO / PCM 的快捷方式。如果安装了 EX_AM_Exclusive，助手还会把它的 `output_device` 同步为当前模式（ASIO 驱动或对应的 WASAPI 端点），并分别记住两种模式最后一次有效的选择。路径取自当前用户桌面、`%ProgramData%` 和 `%PUBLIC%`；硬件 ID、服务名、libusbK INF 和 DevCon 路径均可配置。仓库不附带 libusbK 二进制或 DevCon。
 
 ## 验证说明
 

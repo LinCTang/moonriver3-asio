@@ -1,3 +1,8 @@
+param(
+    [ValidateSet('ASIO', 'PCM')]
+    [string]$Target
+)
+
 $ErrorActionPreference = 'Stop'
 
 function Show-Error([string]$Message) {
@@ -38,18 +43,34 @@ function Show-Mode([string]$Target) {
     }
 }
 
+function Get-RunningAudioClients {
+    return @(Get-Process -Name 'AppleMusic', 'AMPLibraryAgent', 'am-exclusive-broker' -ErrorAction SilentlyContinue)
+}
+
 $createdNew = $false
 $mutex = [System.Threading.Mutex]::new($true, 'Local\MoonRiver3AudioToggle', [ref]$createdNew)
 if (-not $createdNew) {
     exit 0
 }
+$mutexReleased = $false
 
 try {
     $configPath = Join-Path $PSScriptRoot 'config.psd1'
-    $config = if (Test-Path -LiteralPath $configPath) {
-        Import-PowerShellDataFile -LiteralPath $configPath
-    } else {
-        @{ HardwareId = 'USB\VID_35D8&PID_43DA&MI_02'; AsioService = 'libusbK'; PcmService = 'usbaudio2' }
+    $config = @{
+        HardwareId = 'USB\VID_35D8&PID_43DA&MI_02'
+        AsioService = 'libusbK'
+        PcmService = 'usbaudio2'
+    }
+    if (Test-Path -LiteralPath $configPath -PathType Leaf) {
+        # This entry point can be started by Explorer with a different module
+        # search path than the user's PowerShell session. Read the three values
+        # needed here directly instead of relying on module auto-loading.
+        $configText = [IO.File]::ReadAllText($configPath)
+        foreach ($name in @('HardwareId', 'AsioService', 'PcmService')) {
+            if ($configText -match ("(?m)^\s*" + [regex]::Escape($name) + "\s*=\s*'([^']*)'\s*$")) {
+                $config[$name] = $Matches[1]
+            }
+        }
     }
     $hardwareId = [string]$config.HardwareId
     $asioService = [string]$config.AsioService
@@ -65,30 +86,52 @@ try {
 
     $service = [string]$dev.Service
     if ($service -ieq $asioService) {
-        $target = 'PCM'
+        $current = 'ASIO'
     } elseif ($service -ieq $pcmService) {
-        $target = 'ASIO'
+        $current = 'PCM'
     } else {
         Show-Error ('Unsupported audio driver: "' + $service + '". Expected ' + $asioService + ' or ' + $pcmService + '.')
         exit 1
+    }
+    $clients = Get-RunningAudioClients
+    if ($clients.Count -gt 0) {
+        $names = ($clients | Select-Object -ExpandProperty ProcessName -Unique) -join ', '
+        Show-Error ('Quit Apple Music completely before switching audio modes. Still running: ' + $names + '. Quit it from the tray, then click the shortcut again.')
+        exit 1
+    }
+    if ($Target) {
+        $next = $Target
+    } elseif ($current -eq 'ASIO') {
+        $next = 'PCM'
+    } else {
+        $next = 'ASIO'
     }
 
     $request = Join-Path $PSScriptRoot 'request.ps1'
     $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $p = Start-Process -FilePath $ps -ArgumentList @(
         '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden',
-        '-File', $request, '-Mode', $target
+        '-File', $request, '-Mode', $next
     ) -PassThru -Wait -WindowStyle Hidden
     if ($p.ExitCode -ne 0) {
         exit 1
     }
 
-    Show-Mode $target
+    # The mode change is complete. Release the single-instance guard before
+    # the notification wait so the next click is not silently ignored.
+    try {
+        $mutex.ReleaseMutex()
+        $mutexReleased = $true
+    } catch {
+    }
+    Show-Mode $next
     exit 0
 } catch {
     Show-Error ('Audio mode switch failed: ' + $_.Exception.Message)
     exit 1
 } finally {
-    try { $mutex.ReleaseMutex() } catch {
+    if (-not $mutexReleased) {
+        try { $mutex.ReleaseMutex() } catch {
+        }
     }
 }

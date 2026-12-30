@@ -11,12 +11,164 @@ $serviceByMode = @{
     ASIO = [string]$config.AsioService
     PCM  = [string]$config.PcmService
 }
+$amIniPath = [string]$config.AmExclusiveIni
+if ($amIniPath) {
+    if (-not [IO.Path]::IsPathRooted($amIniPath)) {
+        $amIniPath = Join-Path $root $amIniPath
+    }
+} else {
+    $amIniPath = Join-Path $env:PUBLIC 'AMExclusive\am-exclusive.ini'
+}
 
 function Write-Log([string]$Text) {
     try {
         $line = '{0} {1}' -f (Get-Date).ToString('yyyy-MM-dd HH:mm:ss.fff'), $Text
         Add-Content -LiteralPath $logPath -Value $line -Encoding ASCII
     } catch {
+    }
+}
+
+function Get-AmExclusiveOutputDevice {
+    if (-not (Test-Path -LiteralPath $amIniPath -PathType Leaf)) { return $null }
+    $text = [IO.File]::ReadAllText($amIniPath, [Text.Encoding]::ASCII)
+    $match = [regex]::Match($text, '(?im)^\s*output_device\s*=\s*(.*?)\s*$')
+    if (-not $match.Success) { return '' }
+    return $match.Groups[1].Value.Trim()
+}
+
+function Set-AmExclusiveOutputDevice([string]$Value) {
+    $text = [IO.File]::ReadAllText($amIniPath, [Text.Encoding]::ASCII)
+    $pattern = '(?im)^\s*output_device\s*=\s*.*$'
+    if ([regex]::IsMatch($text, $pattern)) {
+        $evaluator = [System.Text.RegularExpressions.MatchEvaluator] {
+            param($current)
+            'output_device=' + $Value
+        }
+        $text = [regex]::Replace($text, $pattern, $evaluator)
+    } else {
+        if ($text -notmatch '(?im)^\s*\[mod\]\s*$') {
+            throw 'AMExclusive INI has no [mod] section'
+        }
+        if ($text -notmatch '\r?\n$') { $text += "`r`n" }
+        $text += 'output_device=' + $Value + "`r`n"
+    }
+    [IO.File]::WriteAllText($amIniPath, $text, [Text.Encoding]::ASCII)
+    $check = Get-AmExclusiveOutputDevice
+    if ($check -ne $Value) {
+        throw ('AMExclusive output_device verification failed: ' + $check)
+    }
+}
+
+function Read-SavedAmExclusiveOutput([string]$Mode) {
+    $path = Join-Path $root ('am-exclusive-' + $Mode + '.txt')
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return '' }
+    try {
+        return ([IO.File]::ReadAllText($path, [Text.Encoding]::ASCII)).Trim()
+    } catch {
+        return ''
+    }
+}
+
+function Save-SavedAmExclusiveOutput([string]$Mode, [string]$Value) {
+    try {
+        $path = Join-Path $root ('am-exclusive-' + $Mode + '.txt')
+        [IO.File]::WriteAllText($path, $Value, [Text.Encoding]::ASCII)
+    } catch {
+        Write-Log ('Could not remember AMExclusive ' + $Mode + ' output device: ' + $_.Exception.Message)
+    }
+}
+
+function Find-MatchingAsioOutputDevice {
+    try {
+        $drivers = @(Get-ChildItem -LiteralPath 'HKLM:\SOFTWARE\ASIO' -ErrorAction SilentlyContinue |
+            ForEach-Object { Get-ItemProperty -LiteralPath $_.PSPath -ErrorAction SilentlyContinue } |
+            Where-Object { $_.CLSID })
+        if ($drivers.Count -eq 1) {
+            return 'asio:' + [string]$drivers[0].CLSID + '/0/1'
+        }
+        $matching = $drivers |
+            Where-Object { [string]$_.Description -match 'MOONRIVER' } |
+            Select-Object -First 1
+        if ($matching) {
+            return 'asio:' + [string]$matching.CLSID + '/0/1'
+        }
+    } catch {
+        Write-Log ('ASIO output device detection failed: ' + $_.Exception.Message)
+    }
+    return ''
+}
+
+function Find-MatchingPcmOutputDevice {
+    # The MMDevices property below carries the endpoint's hardware IDs. Match
+    # the configured audio-function hardware ID and prefer an active endpoint.
+    $renderRoot = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Render'
+    $fallback = ''
+    try {
+        foreach ($endpoint in Get-ChildItem -LiteralPath $renderRoot -ErrorAction SilentlyContinue) {
+            $properties = Get-ItemProperty -LiteralPath (Join-Path $endpoint.PSPath 'Properties') -ErrorAction SilentlyContinue
+            if (-not $properties) { continue }
+            $matched = $false
+            foreach ($property in $properties.PSObject.Properties) {
+                if ($property.Name -notlike '{9dad2fed-3c19-4cde-b3c9-1bd56be25698}*') { continue }
+                foreach ($value in @($property.Value)) {
+                    if ([string]$value -like ($hardwareId + '*')) { $matched = $true; break }
+                }
+                if ($matched) { break }
+            }
+            if (-not $matched) { continue }
+            $endpointId = '{0.0.0.00000000}.' + $endpoint.PSChildName
+            $state = (Get-ItemProperty -LiteralPath $endpoint.PSPath -ErrorAction SilentlyContinue).DeviceState
+            if ($state -eq 1) { return $endpointId }
+            if (-not $fallback) { $fallback = $endpointId }
+        }
+    } catch {
+        Write-Log ('WASAPI output device detection failed: ' + $_.Exception.Message)
+    }
+    return $fallback
+}
+
+function Sync-AmExclusiveOutputDevice([string]$Mode) {
+    if (-not (Test-Path -LiteralPath $amIniPath -PathType Leaf)) { return '' }
+    try {
+        $current = Get-AmExclusiveOutputDevice
+        if ($null -eq $current) { $current = '' }
+        $wantAsio = $Mode -eq 'ASIO'
+        $currentIsAsio = $current -match '^asio:'
+        $target = ''
+
+        if ($current -and ($wantAsio -eq $currentIsAsio)) {
+            $target = $current
+        } else {
+            $target = Read-SavedAmExclusiveOutput $Mode
+            if (-not $target) {
+                if ($wantAsio) {
+                    $target = [string]$config.AsioOutputDevice
+                    if (-not $target) { $target = Find-MatchingAsioOutputDevice }
+                } else {
+                    $target = [string]$config.PcmOutputDevice
+                    if (-not $target) { $target = Find-MatchingPcmOutputDevice }
+                }
+            }
+        }
+
+        if ($current -and ($wantAsio -ne $currentIsAsio)) {
+            $otherMode = if ($wantAsio) { 'PCM' } else { 'ASIO' }
+            Save-SavedAmExclusiveOutput $otherMode $current
+        }
+        if (-not $target) {
+            Write-Log ('AMExclusive ' + $Mode + ' output device could not be determined; config unchanged')
+            return ($Mode + ' output device not found')
+        }
+
+        Save-SavedAmExclusiveOutput $Mode $target
+        if ($current -ne $target) {
+            Set-AmExclusiveOutputDevice $target
+            Write-Log ('AMExclusive output_device set for ' + $Mode + ': ' + $target)
+        }
+        return ''
+    } catch {
+        Write-Log ('AMExclusive output_device sync failed: ' + $_.Exception.Message)
+        return $_.Exception.Message
     }
 }
 
@@ -126,7 +278,13 @@ while ($true) {
                             $targetService = [string]$serviceByMode[$mode]
                             if ($currentService -ieq $targetService) {
                                 Write-Log ("Already in $mode ($currentService)")
-                                Write-Status $id $mode $true $currentService 'already active'
+                                $syncMessage = Sync-AmExclusiveOutputDevice $mode
+                                $alreadyMessage = if ($syncMessage) {
+                                    'already active; AMExclusive: ' + $syncMessage
+                                } else {
+                                    'already active'
+                                }
+                                Write-Status $id $mode $true $currentService $alreadyMessage
                             } else {
                                 $inf = if ($mode -eq 'ASIO') {
                                     Resolve-AsioInf
@@ -171,6 +329,12 @@ while ($true) {
                                         }
                                     }
                                     $message = if ($success) { 'switched' } else { 'switch failed; current service=' + $service }
+                                    if ($success) {
+                                        $syncMessage = Sync-AmExclusiveOutputDevice $mode
+                                        if ($syncMessage) {
+                                            $message = 'switched; AMExclusive: ' + $syncMessage
+                                        }
+                                    }
                                     Write-Log ("Result $mode id=$id success=$success service=$service")
                                     Write-Status $id $mode $success $service $message
                                 }

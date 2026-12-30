@@ -15,9 +15,12 @@ if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
     Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
 }
 
-$shortcut = Join-Path ([Environment]::GetFolderPath('Desktop')) 'MOONRIVER 3 Audio Mode.lnk'
-if (Test-Path -LiteralPath $shortcut) {
-    Remove-Item -LiteralPath $shortcut -Force
+$desktop = [Environment]::GetFolderPath('Desktop')
+foreach ($name in @('MOONRIVER 3 Audio Mode.lnk', 'MOONRIVER 3 - ASIO.lnk', 'MOONRIVER 3 - PCM.lnk')) {
+    $shortcut = Join-Path $desktop $name
+    if (Test-Path -LiteralPath $shortcut) {
+        Remove-Item -LiteralPath $shortcut -Force
+    }
 }
 
 $public = Join-Path $env:PUBLIC 'MoonRiver3Switch'

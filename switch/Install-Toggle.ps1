@@ -47,6 +47,9 @@ $sourceConfig = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 
 $hardwareId = [string]$sourceConfig.HardwareId
 $asioService = [string]$sourceConfig.AsioService
 $pcmService = [string]$sourceConfig.PcmService
+$amExclusiveIni = [string]$sourceConfig.AmExclusiveIni
+$asioOutputDevice = [string]$sourceConfig.AsioOutputDevice
+$pcmOutputDevice = [string]$sourceConfig.PcmOutputDevice
 $configText = @"
 @{
     HardwareId = '$($hardwareId -replace "'", "''")'
@@ -54,6 +57,9 @@ $configText = @"
     PcmService = '$($pcmService -replace "'", "''")'
     AsioInf = '$($asioInfRelative -replace "'", "''")'
     DevconPath = '$($devconRelative -replace "'", "''")'
+    AmExclusiveIni = '$($amExclusiveIni -replace "'", "''")'
+    AsioOutputDevice = '$($asioOutputDevice -replace "'", "''")'
+    PcmOutputDevice = '$($pcmOutputDevice -replace "'", "''")'
 }
 "@
 Set-Content -LiteralPath (Join-Path $install 'config.psd1') -Value $configText -Encoding UTF8
@@ -88,16 +94,36 @@ if (-not $NoStart) {
 
 if (-not $NoDesktopShortcut) {
     $desktop = [Environment]::GetFolderPath('Desktop')
-    $shortcutPath = Join-Path $desktop 'MOONRIVER 3 Audio Mode.lnk'
     $shell = New-Object -ComObject WScript.Shell
-    $shortcut = $shell.CreateShortcut($shortcutPath)
-    $shortcut.TargetPath = $ps
-    $shortcut.Arguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $install 'toggle.ps1') + '"'
-    $shortcut.WorkingDirectory = $install
-    $shortcut.IconLocation = (Join-Path $install 'toggle.ico')
-    $shortcut.Description = 'Switch MOONRIVER 3 between ASIO (libusbK) and PCM (usbaudio2)'
-    $shortcut.Save()
-    Write-Host ('Desktop shortcut: ' + $shortcutPath)
+    $baseArguments = '-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $install 'toggle.ps1') + '"'
+    $shortcuts = @(
+        @{
+            Name = 'MOONRIVER 3 Audio Mode.lnk'
+            Arguments = $baseArguments
+            Description = 'Switch MOONRIVER 3 between ASIO (libusbK) and PCM (usbaudio2)'
+        },
+        @{
+            Name = 'MOONRIVER 3 - ASIO.lnk'
+            Arguments = $baseArguments + ' -Target ASIO'
+            Description = 'Switch MOONRIVER 3 to ASIO (libusbK)'
+        },
+        @{
+            Name = 'MOONRIVER 3 - PCM.lnk'
+            Arguments = $baseArguments + ' -Target PCM'
+            Description = 'Switch MOONRIVER 3 to PCM (usbaudio2)'
+        }
+    )
+    foreach ($definition in $shortcuts) {
+        $shortcutPath = Join-Path $desktop $definition.Name
+        $shortcut = $shell.CreateShortcut($shortcutPath)
+        $shortcut.TargetPath = $ps
+        $shortcut.Arguments = $definition.Arguments
+        $shortcut.WorkingDirectory = $install
+        $shortcut.IconLocation = Join-Path $install 'toggle.ico'
+        $shortcut.Description = $definition.Description
+        $shortcut.Save()
+        Write-Host ('Desktop shortcut: ' + $shortcutPath)
+    }
 }
 
 Write-Host ('Installed toggle runtime: ' + $install)
